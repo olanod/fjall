@@ -578,10 +578,19 @@ impl Database {
     pub fn recover(config: Config) -> crate::Result<Self> {
         log::info!("Recovering database at {}", config.path.display());
 
+        // NOTE: The lock comes first: while another opening is still creating the
+        // database, its version marker may be there and not yet written
+        let lock_file = match LockedFileGuard::try_acquire(&config.path.join(LOCK_FILE)) {
+            // NOTE: A database of an older format has no lock file: its version is the answer
+            Err(crate::Error::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => {
+                Self::check_version(&config.path)?;
+                return Err(crate::Error::Io(e));
+            }
+            lock_file => lock_file?,
+        };
+
         // Check version
         Self::check_version(&config.path)?;
-
-        let lock_file = LockedFileGuard::try_acquire(&config.path.join(LOCK_FILE))?;
 
         // TODO:
         // let recovery_mode = config.journal_recovery_mode;
@@ -848,6 +857,8 @@ impl Database {
         Ok(db)
     }
 
+    /// Creates a new database, or recovers the one another opening created
+    /// before this one took the lock.
     #[doc(hidden)]
     pub fn create_new(config: Config) -> crate::Result<Self> {
         log::info!("Creating database at {}", config.path.display());
@@ -855,6 +866,13 @@ impl Database {
         std::fs::create_dir_all(&config.path)?;
 
         let lock_file = LockedFileGuard::create_new(&config.path.join(LOCK_FILE))?;
+
+        // NOTE: The caller looked for the version marker before this lock was taken:
+        // another opening may have created the database, and closed it, in between
+        if config.path.join(VERSION_MARKER).try_exists()? {
+            drop(lock_file);
+            return Self::recover(config);
+        }
 
         let journal_folder_path = &config.path;
         let keyspaces_folder_path = config.path.join(KEYSPACES_FOLDER);
