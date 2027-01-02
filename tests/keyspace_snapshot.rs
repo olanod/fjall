@@ -65,6 +65,10 @@ fn keyspace_visible_seqno() -> fjall::Result<()> {
 
     let tree = db.keyspace("default", KeyspaceCreateOptions::default)?;
 
+    // Creating the keyspace also compacts the meta keyspace, whose version takes
+    // a seqno that only the next write makes visible
+    tree.insert("a#0", "a")?;
+
     let initial_seqno = db.snapshot().seqno();
 
     tree.insert("a#1", "a")?;
