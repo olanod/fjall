@@ -26,7 +26,7 @@ __internal_whitebox = []
 [dependencies]
 byteorder = { package = "byteorder-lite", version = "0.1.0" }
 byteview = "~0.10.1"
-lsm-tree = { git = "https://github.com/olanod/lsm-tree", rev = "d0791931a96ff2be9b23af4e0d1ef17a330ed9f2", version = "~3.1.10", default-features = false, features = [] }
+lsm-tree = { git = "https://github.com/olanod/lsm-tree", rev = "1142a26046cc8d60a9bc228e9098ae47bd95aa8d", version = "~3.1.10", default-features = false, features = [] }
 log = "0.4.27"
 tempfile = "3.20.0"
 dashmap = "6.1.0"
